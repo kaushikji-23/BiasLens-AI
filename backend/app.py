@@ -1,11 +1,21 @@
 import os
 from pathlib import Path
+
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from groq import Groq
 from textblob import TextBlob
+
+try:
+    from groq import Groq as GroqClient
+except ImportError:
+    GroqClient = None
+
+try:
+    from groq.cloud.core import ChatCompletion
+except ImportError:
+    ChatCompletion = None
 
 load_dotenv(Path(__file__).with_name(".env"))
 
@@ -76,16 +86,30 @@ def analyze_text(text: str, bias_keywords: list[str]) -> tuple[float, bool, list
 def get_response(prompt: str) -> str:
     api_key = get_groq_api_key()
     try:
-        client = Groq(api_key=api_key)
-        response = client.chat.completions.create(
-            model=GROQ_MODEL,
-            messages=[
-                {"role": "system", "content": "You are a helpful assistant."},
-                {"role": "user", "content": prompt},
-            ],
-            temperature=0.7,
+        if GroqClient is not None:
+            client = GroqClient(api_key=api_key)
+            response = client.chat.completions.create(
+                model=GROQ_MODEL,
+                messages=[
+                    {"role": "system", "content": "You are a helpful assistant."},
+                    {"role": "user", "content": prompt},
+                ],
+                temperature=0.7,
+            )
+            return response.choices[0].message.content
+
+        if ChatCompletion is not None:
+            os.environ["GROQ_SECRET_ACCESS_KEY"] = api_key
+            with ChatCompletion(GROQ_MODEL) as chat:
+                response, _, _ = chat.send_chat(
+                    user_prompt=prompt,
+                    temperature=0.7,
+                )
+            return response
+
+        raise RuntimeError(
+            "No compatible Groq SDK is installed. Install dependencies from backend/requirements.txt."
         )
-        return response.choices[0].message.content
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Groq request failed: {exc}")
 

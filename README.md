@@ -31,6 +31,7 @@ A full-stack web application for bias detection in LLM responses.
    ```bash
    uvicorn app:app --reload --host 0.0.0.0 --port 8000
    ```
+   If you see an import error like `cannot import name 'Groq' from 'groq'`, your virtualenv likely has an older `groq` package installed. Reinstall backend dependencies from `backend/requirements.txt`.
 4. Open a new terminal and set up the frontend:
    ```bash
    cd frontend
